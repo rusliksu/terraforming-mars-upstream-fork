@@ -8,6 +8,7 @@ import {RecursivePartial} from '@/common/utils/utils';
 import {PlayerViewModel, PublicPlayerModel} from '@/common/models/PlayerModel';
 import {PlayerInputModel} from '@/common/models/PlayerInputModel';
 import {Phase} from '@/common/Phase';
+import {INVALID_REQUEST_ID} from '@/common/app/AppErrorId';
 
 describe('WaitingFor', () => {
   const thisPlayer: Partial<PublicPlayerModel> = {
@@ -139,6 +140,32 @@ describe('WaitingFor', () => {
     await vi.advanceTimersByTimeAsync(10000);
 
     expect(fetchStub.mock.calls).has.length(1);
+  });
+
+  it('resynchronizes immediately after the server restarts', async () => {
+    let refreshes = 0;
+    let alerts = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({
+        id: INVALID_REQUEST_ID,
+        message: 'This page is out of date. Click OK to refresh it.',
+      }),
+    }) as Response));
+    const wrapper = mountWithInput(draftingView());
+    const root = wrapper.vm.$root as unknown as {updatePlayer: () => void; showAlert: () => void};
+    root.updatePlayer = () => {
+      refreshes++;
+    };
+    root.showAlert = () => {
+      alerts++;
+    };
+
+    wrapper.vm.fetchPlayerInput('player/input?id=p-player-id', {method: 'POST'});
+    await vi.waitFor(() => expect(refreshes).eq(1));
+
+    expect(alerts).eq(0);
   });
 
   it('keeps polling after a server error', async () => {

@@ -181,11 +181,14 @@ export default defineComponent({
           const showAlert = vueRoot(this).showAlert;
           if (response.status === statusCode.badRequest) {
             const resp = await response.json() as AppErrorResponse;
-            let cb = () => {};
             if (resp.id === INVALID_REQUEST_ID) {
-              cb = () => setTimeout(() => window.location.reload(), 100);
+              // The server has the authoritative state after a restart. Refresh it
+              // immediately instead of waiting for an alert confirmation or replaying
+              // the stale input from this page.
+              void root.updatePlayer();
+              return;
             }
-            showAlert('Error with input', resp.message, cb);
+            showAlert('Error with input', resp.message, () => {});
           } else {
             showAlert('Error processing response', 'Unexpected response from server. Please try again.');
             console.error(response.statusText);

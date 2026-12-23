@@ -2,6 +2,7 @@ import * as constants from '../src/common/constants';
 import {expect} from 'chai';
 import {Game} from '../src/server/Game';
 import {Mayor} from '../src/server/milestones/Mayor';
+import {VanAllen} from '../src/server/cards/ceos/VanAllen';
 import {Banker} from '../src/server/awards/Banker';
 import {Thermalist} from '../src/server/awards/Thermalist';
 import {Birds} from '../src/server/cards/base/Birds';
@@ -38,6 +39,8 @@ import {Tag} from '../src/common/cards/Tag';
 import {restoreTestDatabase, setTestDatabase} from './testing/setup';
 import {InMemoryDatabase} from './testing/InMemoryDatabase';
 import {Spacefarer} from '@/server/milestones/modular/Spacefarer';
+import {Terran} from '@/server/milestones/modular/Terran';
+import {Trader} from '@/server/milestones/modular/Trader';
 import {SpaceName} from '../src/common/boards/SpaceName';
 import {SpaceType} from '../src/common/boards/SpaceType';
 import {DEFAULT_EXPANSIONS} from '@/common/cards/GameModule';
@@ -227,6 +230,13 @@ describe('Game', () => {
     game.playerHasPassed(player);
     game.playerIsFinishedTakingActions();
     expect(game.getGeneration()).to.eq(2);
+  });
+
+  it('Solo games have no milestones or awards', () => {
+    const [game] = testGame(1);
+
+    expect(game.allMilestonesClaimed()).is.true;
+    expect(game.allAwardsFunded()).is.true;
   });
 
   it('Should not finish game before Venus is terraformed, if chosen', () => {
@@ -714,6 +724,26 @@ describe('Game', () => {
     expect(actions2.options.some((option) => option.title === 'Claim a milestone')).is.false;
   });
 
+  it('claims a milestone for a player without charging them', () => {
+    const [game, player] = testGame(2);
+    player.megaCredits = 20;
+    const milestone = new Mayor();
+
+    game.claimMilestone(player, milestone);
+
+    expect(game.claimedMilestones).deep.eq([{player, milestone}]);
+    expect(player.megaCredits).eq(20);
+  });
+
+  it('pays Van Allen 3 M€ when another player claims a milestone', () => {
+    const [game, player, vanAllenPlayer] = testGame(2);
+    vanAllenPlayer.playedCards.push(new VanAllen());
+
+    game.claimMilestone(player, new Mayor());
+
+    expect(vanAllenPlayer.megaCredits).eq(3);
+  });
+
   it('specifically-requested corps override expansion corps', () => {
     const player = TestPlayer.BLUE.newPlayer();
     const player2 = TestPlayer.RED.newPlayer();
@@ -1130,6 +1160,60 @@ describe('Game', () => {
     expect(deserialized.claimedMilestones[0].player.id).eq('p-blue-id');
   });
 
+  it('deserializing a game with renamed milestone Terran5', () => {
+    const player = TestPlayer.BLUE.newPlayer();
+    const player2 = TestPlayer.RED.newPlayer();
+    const game = Game.newInstance('gameid', [player, player2], player.id, 'spectatorid');
+    const terran = new Terran();
+
+    game.milestones.unshift(terran);
+
+    game.claimedMilestones.push({
+      milestone: terran,
+      player: player,
+    });
+
+    const serialized = game.serialize();
+    expect(serialized.milestones[0]).eq('Terran');
+    expect(serialized.claimedMilestones[0].name).eq('Terran');
+
+    Reflect.set(serialized.milestones, 0, 'Terran5');
+    Reflect.set(serialized.claimedMilestones[0], 'name', 'Terran5');
+
+    const deserialized = Game.deserialize(serialized);
+    expect(deserialized.milestones[0]).deep.eq(terran);
+    expect(deserialized.claimedMilestones).has.length(1);
+    expect(deserialized.claimedMilestones[0].milestone.name).eq('Terran');
+    expect(deserialized.claimedMilestones[0].player.id).eq('p-blue-id');
+  });
+
+  it('deserializing a game with renamed milestone Tradesman', () => {
+    const player = TestPlayer.BLUE.newPlayer();
+    const player2 = TestPlayer.RED.newPlayer();
+    const game = Game.newInstance('gameid', [player, player2], player.id, 'spectatorid');
+    const trader = new Trader();
+
+    game.milestones.unshift(trader);
+
+    game.claimedMilestones.push({
+      milestone: trader,
+      player: player,
+    });
+
+    const serialized = game.serialize();
+    expect(serialized.milestones[0]).eq('Trader');
+    expect(serialized.claimedMilestones[0].name).eq('Trader');
+
+    Reflect.set(serialized.milestones, 0, 'Tradesman');
+    Reflect.set(serialized.claimedMilestones[0], 'name', 'Tradesman');
+
+    const deserialized = Game.deserialize(serialized);
+    expect(deserialized.milestones[0]).deep.eq(trader);
+    expect(deserialized.claimedMilestones).has.length(1);
+    expect(deserialized.claimedMilestones[0].milestone.name).eq('Trader');
+    expect(deserialized.claimedMilestones[0].player.id).eq('p-blue-id');
+  });
+
   // it('deserializing a game with renamed awards', () => {
   //   const player = TestPlayer.BLUE.newPlayer();
   //   const player2 = TestPlayer.RED.newPlayer();
@@ -1449,6 +1533,16 @@ describe('Game', () => {
       }
     });
   }
+
+  it('discardForCost discards the cards it draws and returns their total cost', () => {
+    const [game] = testGame(1);
+    const cards = [fakeCard({cost: 5}), fakeCard({cost: 12})];
+    game.projectDeck.drawPile.push(...cards);
+
+    expect(game.discardForCost(2)).eq(17);
+
+    expect(game.projectDeck.discardPile.slice(-2)).to.have.members(cards);
+  });
 
   it('timer is disabled until the player picks their corporation', () => {
     const [/* game */, player, player2] = testGame(2, {skipInitialCardSelection: false});

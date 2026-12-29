@@ -64,6 +64,7 @@ const PlayerHome = defineAsyncComponent(() => import('@/client/components/Player
 const SpectatorHome = defineAsyncComponent(() => import('@/client/components/SpectatorHome.vue'));
 const StartScreen = defineAsyncComponent(() => import('@/client/components/StartScreen.vue'));
 import {$t, setTranslationContext} from '@/client/directives/i18n';
+import {getPreferences} from '@/client/utils/PreferencesManager';
 import {paths} from '@/common/app/paths';
 import {LoginRequiredResponse} from '@/common/app/LoginRequiredResponse';
 import {statusCode} from '@/common/http/statusCode';
@@ -271,6 +272,10 @@ export default defineComponent({
     updateSpectator(): Promise<boolean> {
       return this.update(paths.SPECTATOR);
     },
+  },
+  created() {
+    // Apply translated card styles before titles are measured.
+    document.getElementById('ts-preferences-target')?.classList.add('language-' + getPreferences().lang);
   },
   mounted() {
     setDocumentTitle();

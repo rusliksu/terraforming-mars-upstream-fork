@@ -14,7 +14,7 @@ import {defineComponent} from 'vue';
 import {CardType} from '@/common/cards/CardType';
 import CardCorporationLogo from '@/client/components/card/CardCorporationLogo.vue';
 import {CardName} from '@/common/cards/CardName';
-import {fitTextWhenReady} from '@/client/utils/textFit';
+import {cancelTitleFit, fitTextWhenReady} from '@/client/utils/textFit';
 
 type Refs = {
   // Only rendered for non-corporation cards (corporations show a logo instead).
@@ -38,6 +38,9 @@ export default defineComponent({
   },
   mounted() {
     this.fitTitle();
+  },
+  beforeUnmount() {
+    cancelTitleFit(this.typedRefs.title);
   },
   watch: {
     // Re-fit if the title prop changes on a reused instance. Card lists are keyed

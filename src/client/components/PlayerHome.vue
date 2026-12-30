@@ -189,11 +189,12 @@ type PlayerHomeModel = {
   showEventCards: boolean;
   /** Current sort order of the hand, or undefined before the player picks one and after they reorder by hand. */
   handSortOrder: SortOrder | undefined;
+  scrollTimer: number | undefined;
 }
 
 type ToggleableCardType = 'HAND' | 'ACTIVE' | 'AUTOMATED' | 'EVENT';
 
-const typeToDataModel: Record<ToggleableCardType, {key: Exclude<keyof PlayerHomeModel, 'handSortOrder'>, preference: keyof Preferences}> = {
+const typeToDataModel: Record<ToggleableCardType, {key: Exclude<keyof PlayerHomeModel, 'handSortOrder' | 'scrollTimer'>, preference: keyof Preferences}> = {
   HAND: {key: 'showHand', preference: 'hide_hand'},
   ACTIVE: {key: 'showActiveCards', preference: 'hide_active_cards'},
   AUTOMATED: {key: 'showAutomatedCards', preference: 'hide_automated_cards'},
@@ -211,6 +212,7 @@ export default defineComponent({
       showAutomatedCards: !preferences.hide_automated_cards,
       showEventCards: !preferences.hide_event_cards,
       handSortOrder: undefined,
+      scrollTimer: undefined,
     };
   },
   watch: {
@@ -303,6 +305,20 @@ export default defineComponent({
     KeyboardShortcuts,
   },
   methods: {
+    // Pauses hover zoom while cards pass under a stationary pointer.
+    onPageScroll() {
+      if (!getPreferences().magnify_cards) {
+        return;
+      }
+      if (this.scrollTimer === undefined) {
+        this.$el.setAttribute('data-page-scrolling', '');
+      }
+      window.clearTimeout(this.scrollTimer);
+      this.scrollTimer = window.setTimeout(() => {
+        this.$el.removeAttribute('data-page-scrolling');
+        this.scrollTimer = undefined;
+      }, 120);
+    },
     isPlayerActing(playerView: PlayerViewModel) : boolean {
       return playerView.game.mode === 'multiplayer' && playerView.waitingFor !== undefined && !playerView.waitingFor.optional;
     },
@@ -346,6 +362,13 @@ export default defineComponent({
   },
   mounted() {
     setDocumentTitle(this.game.name);
+    if (!window.matchMedia?.('(hover: none)').matches) {
+      window.addEventListener('scroll', this.onPageScroll, {passive: true});
+    }
+  },
+  beforeUnmount() {
+    window.removeEventListener('scroll', this.onPageScroll);
+    window.clearTimeout(this.scrollTimer);
   },
 });
 

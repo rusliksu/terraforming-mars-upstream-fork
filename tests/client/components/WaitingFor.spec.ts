@@ -9,6 +9,7 @@ import {PlayerViewModel, PublicPlayerModel} from '@/common/models/PlayerModel';
 import {WaitingForModel} from '@/common/models/WaitingForModel';
 import {PlayerInputModel} from '@/common/models/PlayerInputModel';
 import {Phase} from '@/common/Phase';
+import {SoundManager} from '@/client/utils/SoundManager';
 
 describe('WaitingFor', () => {
   const thisPlayer: Partial<PublicPlayerModel> = {
@@ -193,6 +194,30 @@ describe('WaitingFor', () => {
       },
     });
   }
+
+  it('handles a rejected turn notification when the native constructor fails', async () => {
+    const wrapper = mountWithInput(playerView as PlayerViewModel);
+    const failure = new TypeError('Notification permission denied');
+    const showNotification = vi.fn().mockRejectedValue(failure);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(SoundManager, 'playActivePlayerSound').mockImplementation(() => {});
+    vi.stubGlobal('Notification', class {
+      static permission = 'granted';
+      constructor() {
+        throw new TypeError('Use the service worker');
+      }
+    });
+    vi.stubGlobal('isSecureContext', true);
+    vi.stubGlobal('navigator', {serviceWorker: {ready: Promise.resolve({showNotification})}});
+
+    wrapper.vm.notify();
+    await flushPromises();
+
+    expect(showNotification.mock.calls).has.length(1);
+    expect(warn.mock.calls).has.length(1);
+    expect(warn.mock.calls[0]).to.include(failure);
+    wrapper.unmount();
+  });
 
   it('remounts the input when the player view changes', async () => {
     const playerView = draftingView();

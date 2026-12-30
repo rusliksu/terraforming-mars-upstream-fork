@@ -78,6 +78,19 @@ describe('LogMessageComponent', () => {
     );
   });
 
+  it('keeps the purchase price and its icon together after the private card list', () => {
+    const message = new LogMessage(LogMessageType.DEFAULT, '${0} bought ${1} for ${2}', [
+      {type: LogMessageDataType.PLAYER, value: 'blue'},
+      {type: LogMessageDataType.CARDS, value: [CardName.ANTS, CardName.BIRDS]},
+      {type: LogMessageDataType.MARKDOWN, value: '4:r:mc:'},
+    ], 'p-blue-id');
+    const wrapper = shallowMount(LogMessageComponent, {...globalConfig, props: {message, viewModel: fakeViewModel()}});
+
+    expect(wrapper.findAll('.log-card')).has.length(2);
+    expect(wrapper.get('.nowrap').text()).eq('4');
+    expect(wrapper.find('.nowrap > .resource-icon--megacredits').exists()).is.true;
+  });
+
   it('renders CARDS type as multiple card spans', () => {
     const message = new LogMessage(LogMessageType.DEFAULT, '${0}', [
       {type: LogMessageDataType.CARDS, value: [CardName.ANTS, CardName.ECOLINE, CardName.BIRDS]},

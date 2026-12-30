@@ -6,8 +6,25 @@ import {Phase} from '../../common/Phase';
 import {Log} from '../../common/logs/Log';
 import {LogMessageData} from '../../common/logs/LogMessageData';
 import {LogMessageDataType} from '../../common/logs/LogMessageDataType';
+import {Color} from '@/common/Color';
 
 export class GameLogs {
+  /** Combines the public price with the buyer's private card names for display. */
+  private purchaseForBuyer(summary: LogMessage, selection: LogMessage, color: Color): LogMessage | undefined {
+    if (summary.playerId !== undefined || summary.message !== '${0} ${1} ${2} card(s) for ${3}:r:mc:' ||
+      selection.message !== 'You bought ${0}') {
+      return undefined;
+    }
+    const [buyer, action, count, price] = summary.data;
+    const [cards] = selection.data;
+    if (buyer?.type !== LogMessageDataType.PLAYER || buyer.value !== color || action?.value !== 'bought' ||
+      cards?.type !== LogMessageDataType.CARDS || cards.value.length !== Number(count?.value) || price?.type !== LogMessageDataType.RAW_STRING) {
+      return undefined;
+    }
+    const cost: LogMessageData = {type: LogMessageDataType.MARKDOWN, value: price.value + ':r:mc:'};
+    return {...selection, message: '${0} bought ${1} for ${2}', data: [buyer, cards, cost]};
+  }
+
   private getLogsForGeneration(messages: Array<LogMessage>, generation: number): Array<LogMessage> {
     let foundStart = generation === 1;
     const newMessages = [];
@@ -42,10 +59,27 @@ export class GameLogs {
 
     // Default view keeps the payload small. An explicit generation request should
     // always return the full generation, including the current one.
-    if (generation === undefined) {
-      return game.gameLog.filter(messagesForPlayer).slice(-50);
+    const source = generation === undefined ? game.gameLog : this.getLogsForGeneration(game.gameLog, generation);
+    const reader = game.players.find((player) => player.id === playerId);
+    const max = generation === undefined ? 50 : source.length;
+    const visible: Array<LogMessage> = [];
+    for (let index = source.length - 1; index >= 0 && visible.length < max; index--) {
+      const message = source[index];
+      if (!messagesForPlayer(message)) {
+        continue;
+      }
+      const previous = source[index - 1];
+      if (reader !== undefined && message.playerId === reader.id && index > 0 && messagesForPlayer(previous)) {
+        const purchase = this.purchaseForBuyer(previous, message, reader.color);
+        if (purchase !== undefined) {
+          visible.push(purchase);
+          index--;
+          continue;
+        }
+      }
+      visible.push(message);
     }
-    return this.getLogsForGeneration(game.gameLog, generation).filter(messagesForPlayer);
+    return visible.reverse();
   }
 
   public getLogsForGameEnd(game: IGame): Array<string> {

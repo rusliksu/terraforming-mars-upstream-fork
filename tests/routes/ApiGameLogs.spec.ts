@@ -8,6 +8,11 @@ import {use} from 'chai';
 import chaiAsPromised from 'chai-as-promised';
 import {testGame} from '@tests/TestGame';
 import {statusCode} from '@/common/http/statusCode';
+import {CardName} from '@/common/cards/CardName';
+import {LogMessage} from '@/common/logs/LogMessage';
+import {newProjectCard} from '@/server/createCard';
+import {ChooseCards} from '@/server/deferredActions/ChooseCards';
+import {runAllActions} from '@tests/TestingUtils';
 use(chaiAsPromised);
 
 describe('ApiGameLogs', () => {
@@ -81,6 +86,40 @@ describe('ApiGameLogs', () => {
     expect(messages).has.length(61);
     expect(messages[0].message).eq('Generation ${0}');
     expect(messages[messages.length - 1].message).eq('Log 59');
+  });
+
+  it('shows only the buyer one private purchase with card names and the original price', async () => {
+    const [game, buyer, other] = testGame(2);
+    await scaffolding.ctx.gameLoader.add(game);
+    game.gameLog.length = 0;
+    buyer.megaCredits = 20;
+    buyer.cardCost = 2;
+    const names = [CardName.AQUIFER_PUMPING, CardName.IO_MINING_INDUSTRIES];
+    const cards = names.map((name) => newProjectCard(name)!);
+    new ChooseCards(buyer, cards, {paying: true}).execute().cb(cards);
+    runAllActions(game);
+    buyer.cardCost = 3;
+
+    async function read(id: string, query = ''): Promise<Array<LogMessage>> {
+      scaffolding.url = '/api/game/logs?id=' + id + query;
+      const response = new MockResponse();
+      await scaffolding.get(ApiGameLogs.INSTANCE, response);
+      expect(response.statusCode).eq(statusCode.ok);
+      return JSON.parse(response.content);
+    }
+
+    const personal = await read(buyer.id);
+    expect(personal).has.length(1);
+    expect(personal[0].playerId).eq(buyer.id);
+    expect(personal[0].message).eq('${0} bought ${1} for ${2}');
+    expect(personal[0].data.map((d) => d.value)).deep.eq([buyer.color, names, '4:r:mc:']);
+    expect(await read(buyer.id, '&generation=1')).deep.eq(personal);
+    const publicLog = await read(other.id);
+    expect(publicLog).has.length(1);
+    expect(publicLog[0].playerId).is.undefined;
+    expect(publicLog[0].data.map((d) => d.value)).deep.eq([buyer.color, 'bought', '2', '4']);
+    expect(await read(game.spectatorId)).deep.eq(publicLog);
+    expect(game.gameLog).has.length(2);
   });
 
   it('pulls logs for first generation', async () => {

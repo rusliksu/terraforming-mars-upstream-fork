@@ -76,7 +76,7 @@ export class ChooseCards extends DeferredAction {
               player,
               cost,
               {title: message('Select how to spend ${0} M€ for ${1} cards', (b) => b.number(cost).number(selected.length))})
-              .andThen(() => keep(player, selected, unselected, boughtLogType)));
+              .andThen(() => keep(player, selected, unselected, boughtLogType, cost)));
         } else {
           keep(player, selected, unselected, options.paying ? boughtLogType : LogType.DREW);
         }
@@ -88,7 +88,7 @@ export class ChooseCards extends DeferredAction {
 /**
  * Adds `cards` to the player's hand, discards `discards` to the project deck, and logs the outcome per `logType`.
  */
-export function keep(player: IPlayer, cards: ReadonlyArray<IProjectCard>, discards: ReadonlyArray<IProjectCard>, logType: LogType = LogType.DREW): void {
+export function keep(player: IPlayer, cards: ReadonlyArray<IProjectCard>, discards: ReadonlyArray<IProjectCard>, logType: LogType = LogType.DREW, cost?: number): void {
   player.cardsInHand.push(...cards);
   player.game.projectDeck.discard(...discards);
 
@@ -105,7 +105,12 @@ export function keep(player: IPlayer, cards: ReadonlyArray<IProjectCard>, discar
     break;
   case LogType.DREW:
   case LogType.BOUGHT:
-    player.game.log('${0} ${1} ${2} card(s)', (b) => b.player(player).string(logType).number(cards.length));
+    if (logType === LogType.BOUGHT && cost !== undefined) {
+      player.game.log('${0} ${1} ${2} card(s) for ${3}:r:mc:', (b) =>
+        b.player(player).string(logType).number(cards.length).number(cost));
+    } else {
+      player.game.log('${0} ${1} ${2} card(s)', (b) => b.player(player).string(logType).number(cards.length));
+    }
     if (logType === LogType.BOUGHT) {
       if (cards.length > 0) {
         player.game.log('You bought ${0}', (b) => b.cards(cards), {reservedFor: player});

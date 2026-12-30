@@ -23,6 +23,19 @@ describe('LogMessageComponent', () => {
     expect(wrapper.exists()).to.be.true;
   });
 
+  it('shows a victory point badge for a Titania reward without changing the saved log', () => {
+    const message = new LogMessage(LogMessageType.DEFAULT, '${0} gained ${1} VP', [
+      {type: LogMessageDataType.PLAYER, value: 'blue'},
+      {type: LogMessageDataType.RAW_STRING, value: '2'},
+    ]);
+    const wrapper = shallowMount(LogMessageComponent, {...globalConfig, props: {message, viewModel: fakeViewModel()}});
+
+    expect(wrapper.get('.markdown-icon-vp').attributes('aria-label')).eq('victory point');
+    expect(wrapper.text()).contains('gained 2');
+    expect(wrapper.text()).not.to.contain('VP');
+    expect(message.message).eq('${0} gained ${1} VP');
+  });
+
   it('calls the parent click listener once per click', async () => {
     let clicks = 0;
     const wrapper = shallowMount(LogMessageComponent, {

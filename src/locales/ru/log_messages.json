@@ -7,6 +7,8 @@
     "${0} claimed ${1} milestone": "${0} получил достижение ${1}",
     "${0} passed": "${0} спасовал",
     "${0} gained ${1}:i:tr:": "${0} получил ${1}:i:tr:",
+    "${0} gained ${1}:i:vp:": "${0} получил ${1}:i:vp:",
+    "victory point": "победное очко",
     "${0} ended turn": "${0} завершил ход",
     "${0} converted heat into temperature": "${0} повысил температуру за тепло",
     "${0} converted plants into a greenery": "${0} превратил растения в жетон озеленения",

@@ -32,6 +32,7 @@
         <span v-else-if="data.type === LogMessageDataType.CARD_RESOURCE" v-html="inlineMarkdown(`:cr:${cardResourceName(data.value)}:`)"></span>
         <span v-else-if="data.type === LogMessageDataType.RAW_STRING">{{ data.value }}</span>
         <span v-else-if="data.type === LogMessageDataType.MARKDOWN" v-html="renderIcons(data.value)"></span>
+        <span v-else-if="data.type === 'tag'" class="markdown-tag" :class="'tag-' + data.value" role="img" :aria-label="data.label" :title="data.label"></span>
         <span v-else-if="data.type === LogMessageDataType.STRING" v-html="inlineMarkdown($t(data.value))"></span>
         <span v-else v-i18n>{{ data.value }}</span>
       </span>
@@ -45,6 +46,7 @@ import {defineComponent} from 'vue';
 import {Color} from '@/common/Color';
 import {CardName} from '@/common/cards/CardName';
 import {CardType} from '@/common/cards/CardType';
+import {ALL_TAGS} from '@/common/cards/Tag';
 import {LogMessage} from '@/common/logs/LogMessage';
 import {LogMessageType} from '@/common/logs/LogMessageType';
 import {LogMessageData, LogMessageDataAttrs} from '@/common/logs/LogMessageData';
@@ -161,11 +163,19 @@ export default defineComponent({
       if (this.message === undefined) {
         return [];
       }
-      const e = {
-        message: this.$t(this.message.message),
-        data: this.message.data,
-      };
-      return Log.parse(e);
+      const {message, data} = this.message;
+      const translated = this.$t(message);
+      const tagData = data[2];
+      if (message === '${0} gained 1:p:mc: from ${1} for the ${2} tag' && tagData?.type === LogMessageDataType.STRING) {
+        const tag = ALL_TAGS.find((value) => value === tagData.value);
+        if (tag !== undefined) {
+          // Keep the original translation key and the tag's position in translated sentences.
+          const text = translated === message ? '${0} gained 1:p:mc: from ${1} for ${2}' : translated;
+          const icon = {type: 'tag' as const, value: tag, label: this.$t(tag)};
+          return Log.parse({message: text, data}).map((entry) => entry === tagData ? icon : entry);
+        }
+      }
+      return Log.parse({message: translated, data});
     },
     when() {
       return new Date(this.message.timestamp).toLocaleString();
@@ -191,3 +201,10 @@ export default defineComponent({
   },
 });
 </script>
+
+<style lang="less" scoped>
+.markdown-tag {
+  // The science tag is offset for full-size cards.
+  background-position: center;
+}
+</style>

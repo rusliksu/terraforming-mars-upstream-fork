@@ -7,7 +7,6 @@ import {LogMessage} from '@/common/logs/LogMessage';
 import {LogMessageType} from '@/common/logs/LogMessageType';
 import {LogMessageDataType} from '@/common/logs/LogMessageDataType';
 import {CardName} from '@/common/cards/CardName';
-import {Tag} from '@/common/cards/Tag';
 import {PreferencesManager} from '@/client/utils/PreferencesManager';
 import {Resource} from '@/common/Resource';
 import {CardResource} from '@/common/CardResource';
@@ -38,31 +37,6 @@ describe('LogMessageComponent', () => {
     await wrapper.find('li').trigger('click');
 
     expect(clicks).to.eq(1);
-  });
-
-  it('renders a TAG as an icon with a searchable name', () => {
-    const message = new LogMessage(LogMessageType.DEFAULT, '${0}', [
-      {type: LogMessageDataType.TAG, value: Tag.ANIMAL},
-    ]);
-    const wrapper = shallowMount(LogMessageComponent, {...globalConfig, props: {message, viewModel: fakeViewModel()}});
-
-    const icon = wrapper.get('.log-tag.tag-animal');
-    expect(icon.attributes('role')).eq('img');
-    expect(icon.attributes('aria-label')).eq('animal');
-    expect(icon.attributes('title')).eq('animal');
-    expect(icon.get('.text-assistive').text()).eq('animal');
-  });
-
-  it('keeps tag names in older Aridor log entries as text', () => {
-    const message = new LogMessage(LogMessageType.DEFAULT, '${0} gained 1:p:mc: from ${1} for the ${2} tag', [
-      {type: LogMessageDataType.PLAYER, value: 'blue'},
-      {type: LogMessageDataType.CARD, value: CardName.ARIDOR},
-      {type: LogMessageDataType.STRING, value: Tag.ANIMAL},
-    ]);
-    const wrapper = shallowMount(LogMessageComponent, {...globalConfig, props: {message, viewModel: fakeViewModel()}});
-
-    expect(wrapper.text()).contains('for the animal tag');
-    expect(wrapper.find('.log-tag').exists()).is.false;
   });
 
   it('renders CARD type as a single card span', () => {

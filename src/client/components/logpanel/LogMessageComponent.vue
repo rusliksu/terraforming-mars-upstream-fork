@@ -161,8 +161,9 @@ export default defineComponent({
       if (this.message === undefined) {
         return [];
       }
+      const {message} = this.message;
       const e = {
-        message: this.$t(this.message.message),
+        message: this.$t(message === '${0} gained ${1} VP' ? '${0} gained ${1}:i:vp:' : message),
         data: this.message.data,
       };
       return Log.parse(e);

@@ -78,6 +78,10 @@ const md = create();
 
 function iconHtml(kind: string, name: string): string {
   const classes = MARKDOWN_ICON_KINDS[kind](name);
+  if (kind === 'i' && name === 'vp') {
+    const label = md.utils.escapeHtml(translateText('victory point'));
+    return `<span class="${classes[0]}" role="img" aria-label="${label}"></span>`;
+  }
   return classes.map((c) => `<span class="${md.utils.escapeHtml(c)}">`).join('') + '</span>'.repeat(classes.length);
 }
 
@@ -99,7 +103,7 @@ export type MarkdownOptions = {
  * `:p:<name>:` e.g. :p:steel:, :p:plants:, :p:mc:
  * `:cr:<name>:` e.g. :cr:ware:, :cr:syndicate-fleet:
  * Other special icons:
- *  :i:tr:
+ *  :i:tr: :i:vp:
  */
 export function renderMarkdown(source: string, options: MarkdownOptions = {}): string {
   // Copied because markdown-it stores parse state (e.g. references) on env.

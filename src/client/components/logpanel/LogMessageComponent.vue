@@ -32,7 +32,10 @@
         <span v-else-if="data.type === LogMessageDataType.CARD_RESOURCE" v-html="inlineMarkdown(`:cr:${cardResourceName(data.value)}:`)"></span>
         <span v-else-if="data.type === LogMessageDataType.RAW_STRING">{{ data.value }}</span>
         <span v-else-if="data.type === LogMessageDataType.MARKDOWN" v-html="renderIcons(data.value)"></span>
-        <span v-else-if="data.type === 'tag'" class="markdown-tag" :class="'tag-' + data.value" role="img" :aria-label="data.label" :title="data.label"></span>
+        <span v-else-if="data.type === LogMessageDataType.STRING && isAridorTag(data)"
+          class="log-tag mr-0" :class="'tag-' + data.value" role="img" :aria-label="$t(data.value)" :title="$t(data.value)">
+          <span class="text-assistive">{{ $t(data.value) }}</span>
+        </span>
         <span v-else-if="data.type === LogMessageDataType.STRING" v-html="inlineMarkdown($t(data.value))"></span>
         <span v-else v-i18n>{{ data.value }}</span>
       </span>
@@ -154,6 +157,11 @@ export default defineComponent({
       }
       return '<span class="log-card '+ className + '">' + this.$t(suffixFreeCardName) + tagHTML + costHTML +'</span>';
     },
+    isAridorTag(data: LogMessageData) {
+      const [, card, tag] = this.message.data;
+      return data === tag && card?.type === LogMessageDataType.CARD && card.value === CardName.ARIDOR &&
+        ALL_TAGS.some((value) => value === data.value);
+    },
     getPlayerName(color: Color) {
       return getPlayerName(this.viewModel, color) ?? color;
     },
@@ -163,19 +171,11 @@ export default defineComponent({
       if (this.message === undefined) {
         return [];
       }
-      const {message, data} = this.message;
-      const translated = this.$t(message);
-      const tagData = data[2];
-      if (message === '${0} gained 1:p:mc: from ${1} for the ${2} tag' && tagData?.type === LogMessageDataType.STRING) {
-        const tag = ALL_TAGS.find((value) => value === tagData.value);
-        if (tag !== undefined) {
-          // Keep the original translation key and the tag's position in translated sentences.
-          const text = translated === message ? '${0} gained 1:p:mc: from ${1} for ${2}' : translated;
-          const icon = {type: 'tag' as const, value: tag, label: this.$t(tag)};
-          return Log.parse({message: text, data}).map((entry) => entry === tagData ? icon : entry);
-        }
-      }
-      return Log.parse({message: translated, data});
+      const e = {
+        message: this.$t(this.message.message),
+        data: this.message.data,
+      };
+      return Log.parse(e);
     },
     when() {
       return new Date(this.message.timestamp).toLocaleString();
@@ -201,10 +201,3 @@ export default defineComponent({
   },
 });
 </script>
-
-<style lang="less" scoped>
-.markdown-tag {
-  // The science tag is offset for full-size cards.
-  background-position: center;
-}
-</style>

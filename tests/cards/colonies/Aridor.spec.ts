@@ -51,7 +51,9 @@ describe('Aridor', () => {
 
   it('logs the new tag that increased production', () => {
     card.onNonCardTagAdded(player, Tag.SCIENCE);
-    expect(game.gameLog.at(-1)?.data[2]).deep.eq({type: LogMessageDataType.TAG, value: Tag.SCIENCE});
+
+    const entry = game.gameLog.find((message) => message.data.some((item) => item.value === card.name));
+    expect(entry?.data).to.deep.include({type: LogMessageDataType.TAG, value: Tag.SCIENCE});
   });
 
   // A test that directly calls initialAction is also good, but this

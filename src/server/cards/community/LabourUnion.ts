@@ -28,10 +28,11 @@ export class LabourUnion extends CorporationCard implements ICorporationCard {
             ce.effect(undefined, (eb) => {
               eb.plate('Standard projects').startEffect.megacredits(-4);
             });
-            ce.vSpace();
+            ce.vSpace(Size.SMALL);
             ce.effect('Standard Projects cost 4 M€ less. At generation end, discard down to 6 cards.', (eb) => {
               eb.cards(1).startEffect.text('MAX 6 AT GEN END', {size: Size.SMALL});
             });
+            ce.vSpace(Size.SMALL);
           });
         }),
       },

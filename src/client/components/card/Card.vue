@@ -4,7 +4,7 @@
       <div v-if="!isStandardProject" class="card-cost-and-tags">
         <CardCost :amount="cost" :newCost="reducedCost" />
         <div v-if="showPlayerCube" :class="playerCubeClass"></div>
-        <CardHelp v-if="helpText !== undefined" :name="card.name" :helpText="helpText" :hovering="hovering" />
+        <CardHelp v-if="helpText !== undefined" :name="card.name" :helpText="helpText" :hovering="hovering" :showRules="compactMetadata !== undefined" />
         <CardTags :tags="tags" />
       </div>
       <CardTitle :title="card.name" :type="cardType" />
@@ -42,6 +42,7 @@ import {Tag} from '@/common/cards/Tag';
 import {getPreferences} from '@/client/utils/PreferencesManager';
 import {CardResource} from '@/common/CardResource';
 import {getCardOrThrow} from '@/client/cards/ClientCardManifest';
+import {compactFanCard} from '@/client/cards/FanCardText';
 import {ClientCard} from '@/common/cards/ClientCard';
 import {Color} from '@/common/Color';
 import {CardRequirementDescriptor} from '@/common/cards/CardRequirementDescriptor';
@@ -144,6 +145,9 @@ export default defineComponent({
         classes.push('card-unavailable');
       }
 
+      if (this.compactMetadata !== undefined) {
+        classes.push('has-compact-rules');
+      }
       if (this.isStandardProject) {
         classes.push('card-standard-project');
       }
@@ -158,8 +162,13 @@ export default defineComponent({
       }
       return classes.join(' ');
     },
+    compactMetadata(): CardMetadata | undefined {
+      // Other locales still use the translated text from the original card.
+      const {lang} = getPreferences();
+      return lang === 'en' || lang === 'ru' ? compactFanCard(this.cardInstance) : undefined;
+    },
     cardMetadata(): CardMetadata {
-      return this.cardInstance.metadata;
+      return this.compactMetadata ?? this.cardInstance.metadata;
     },
     cardRequirements(): ReadonlyArray<CardRequirementDescriptor> | undefined {
       return this.cardInstance.requirements;
@@ -197,7 +206,7 @@ export default defineComponent({
       return '';
     },
     helpText(): string | undefined {
-      return this.cardInstance.metadata.helpText;
+      return this.cardMetadata.helpText;
     },
     showPlayerCube(): boolean {
       return getPreferences().experimental_ui && this.actionUsed;

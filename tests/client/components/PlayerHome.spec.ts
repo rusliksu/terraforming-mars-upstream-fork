@@ -1,5 +1,7 @@
 import {shallowMount} from '@vue/test-utils';
 import {expect} from 'chai';
+import {vi} from 'vitest';
+import {PreferencesManager} from '@/client/utils/PreferencesManager';
 import {globalConfig} from './getLocalVue';
 import PlayerHome from '@/client/components/PlayerHome.vue';
 import CardSortButtons from '@/client/components/CardSortButtons.vue';
@@ -12,8 +14,8 @@ import raw_settings from '@/genfiles/settings.json';
 describe('PlayerHome', () => {
   useFakeLocalStorage();
 
-  it('mounts without errors', () => {
-    const wrapper = shallowMount(PlayerHome, {
+  function mountPlayerHome() {
+    return shallowMount(PlayerHome, {
       ...globalConfig,
       parentComponent: {
         methods: {
@@ -26,7 +28,36 @@ describe('PlayerHome', () => {
         settings: raw_settings,
       },
     });
+  }
+
+  it('mounts without errors', () => {
+    const wrapper = mountPlayerHome();
     expect(wrapper.exists()).to.be.true;
+    wrapper.unmount();
+  });
+
+  it('pauses card magnification until the page stops scrolling', () => {
+    const wrapper = mountPlayerHome();
+    const home = wrapper.element;
+    vi.useFakeTimers();
+    try {
+      window.dispatchEvent(new Event('scroll'));
+      vi.advanceTimersByTime(80);
+      window.dispatchEvent(new Event('scroll'));
+      vi.advanceTimersByTime(80);
+      expect(home.hasAttribute('data-page-scrolling')).is.true;
+      vi.advanceTimersByTime(100);
+      expect(home.hasAttribute('data-page-scrolling')).is.false;
+      PreferencesManager.INSTANCE.set('magnify_cards', false);
+      window.dispatchEvent(new Event('scroll'));
+      expect(home.hasAttribute('data-page-scrolling')).is.false;
+    } finally {
+      PreferencesManager.INSTANCE.set('magnify_cards', true);
+      wrapper.unmount();
+      vi.useRealTimers();
+    }
+    window.dispatchEvent(new Event('scroll'));
+    expect(home.hasAttribute('data-page-scrolling')).is.false;
   });
 
   it('sort buttons sort the hand', async () => {
